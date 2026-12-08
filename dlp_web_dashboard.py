@@ -447,7 +447,6 @@ class EnterpriseSecurityEngine:
             custom_rules = [dict(r) for r in cur.fetchall()]
             conn.close()
 
-            # Compute Security Posture Score
             active_policies = sum(1 for v in self.policies.values() if v)
             posture = min(100, 70 + (active_policies * 10))
 
@@ -516,7 +515,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   }
   .container { max-width: 1360px; margin: 0 auto; }
 
-  /* Header */
   header {
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
     background: var(--panel); border: 1px solid var(--border);
@@ -528,7 +526,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   .brand p { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
   .header-right { display: flex; gap: 14px; align-items: center; }
 
-  /* Posture Gauge */
   .posture-box {
     display: flex; align-items: center; gap: 9px;
     background: var(--panel-alt); padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border);
@@ -536,7 +533,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   .posture-val { font-size: 1.05rem; font-weight: 800; color: var(--green); }
   .posture-lbl { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; line-height: 1.2; }
 
-  /* Buttons */
   .btn {
     border: none; padding: 8px 13px; border-radius: 8px; font-weight: 600;
     cursor: pointer; font-size: 0.78rem; transition: 0.2s;
@@ -549,7 +545,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   .btn-preset:hover { border-color: var(--cyan); color: var(--cyan); }
   .btn-danger-sm { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.35); padding: 3px 8px; font-size: 0.7rem; border-radius: 5px; cursor: pointer; }
 
-  /* Policy Switch Bar */
   .policy-bar {
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
     background: var(--panel); border: 1px solid var(--border);
@@ -559,7 +554,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   .toggle-item { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; cursor: pointer; user-select: none; }
   .toggle-item input { accent-color: var(--cyan); width: 15px; height: 15px; cursor: pointer; }
 
-  /* 4-Stage Pipeline Visualizer */
   .pipeline-card {
     background: var(--panel); border: 1px solid var(--border);
     border-radius: 14px; padding: 15px 20px; margin-bottom: 14px;
@@ -595,7 +589,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   .proxy-core.glow-purple { border-color: var(--purple); }
   .pipeline-status { text-align: center; margin-top: 10px; font-size: 0.84rem; font-weight: 600; color: var(--cyan); }
 
-  /* Stats Grid */
   .stats-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 11px; margin-bottom: 14px; }
   .stat-card {
     background: var(--panel); border: 1px solid var(--border);
@@ -608,7 +601,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   .stat-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
   .stat-val { font-size: 1.45rem; font-weight: 700; margin-top: 3px; }
 
-  /* Main Workspace */
   .workspace { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 14px; margin-bottom: 14px; }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
   .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -619,7 +611,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   }
   textarea { width: 100%; height: 64px; resize: none; font-family: monospace; margin-bottom: 9px; }
 
-  /* Side-by-Side Diff Box */
   .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 8px; }
   .diff-pane {
     background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
@@ -632,11 +623,9 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   }
   .risk-pill { display: inline-block; padding: 2px 8px; border-radius: 5px; font-weight: 700; font-size: 0.74rem; }
 
-  /* Right Column Stack: Custom Rule Manager + Telemetry Chart + Honeypot Table */
   .right-stack { display: flex; flex-direction: column; gap: 14px; }
   canvas { width: 100%; height: 110px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; display: block; }
 
-  /* Tables */
   table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
   th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
   th { color: var(--muted); font-size: 0.69rem; text-transform: uppercase; }
@@ -664,7 +653,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     </div>
   </header>
 
-  <!-- Live Defense Policy Switches -->
   <div class="policy-bar">
     <span style="font-size:0.75rem;color:var(--muted);font-weight:700;text-transform:uppercase;">Active Defense Modules:</span>
     <div class="policy-toggles">
@@ -675,7 +663,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <span style="font-size:0.74rem;color:var(--cyan);">SQLite Persistence: <strong>dlp_audit.db</strong></span>
   </div>
 
-  <!-- 4-Stage Micro-Engine Pipeline -->
   <div class="pipeline-card">
     <div class="section-title">
       <span>Live Bidirectional Layer-7 Micro-Engine Inspection Pipeline</span>
@@ -705,7 +692,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <div class="pipeline-status" id="pipelineStatus">SYSTEM READY — Select a test case or create a Custom DLP Rule below</div>
   </div>
 
-  <!-- 6 Real-Time Metric Cards -->
   <div class="stats-grid">
     <div class="stat-card"><div class="stat-label">Packets Inspected</div><div class="stat-val" id="statInspected">0</div></div>
     <div class="stat-card green"><div class="stat-label">2-Way Clean</div><div class="stat-val" style="color:var(--green)" id="statClean">0</div></div>
@@ -715,7 +701,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <div class="stat-card"><div class="stat-label">Avg Latency</div><div class="stat-val" style="color:var(--cyan)" id="statLatency">0.0 ms</div></div>
   </div>
 
-  <!-- Workspace: Left (Simulator + Diff Inspector) | Right (Telemetry Chart + Custom Rules + Honeypot) -->
   <div class="workspace">
     <div class="card">
       <div class="section-title"><span>Live Traffic Simulator & Side-by-Side Payload Diff Inspector</span><span>5 Attack & Leak Scenarios</span></div>
@@ -755,13 +740,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     </div>
 
     <div class="right-stack">
-      <!-- Real-Time Telemetry Graph -->
       <div class="card">
         <div class="section-title"><span>Live Risk Score (Bars) & Latency ms (Line) Telemetry</span><span>Last 14 Packets</span></div>
         <canvas id="telemetryCanvas" width="460" height="110"></canvas>
       </div>
 
-      <!-- Live Custom DLP Rule Builder -->
       <div class="card">
         <div class="section-title"><span>Live Custom DLP Rule Builder (Saved in SQLite)</span><span>Zero-Code Policy</span></div>
         <div class="input-row" style="margin-bottom:8px;">
@@ -778,7 +761,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         </table>
       </div>
 
-      <!-- Deception Honeypot Table -->
       <div class="card">
         <div class="section-title"><span>Deception Honeypot & Quarantined IPs</span><span>2-Strike Trap</span></div>
         <table>
@@ -791,7 +773,6 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- Forensic Audit Logs -->
   <div class="card">
     <div class="section-title"><span>Persistent Security Forensic Logs (SQLite Telemetry)</span><span>Live Audit Trail</span></div>
     <table>
@@ -950,7 +931,6 @@ function drawChart(logs) {
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  // Subtle horizontal grid lines
   ctx.strokeStyle = "#162238";
   ctx.lineWidth = 1;
   for (let y = 22; y < h; y += 22) {
@@ -966,7 +946,6 @@ function drawChart(logs) {
   }
 
   const step = w / Math.max(points.length, 1);
-  // Draw Risk Score Bars
   points.forEach((p, i) => {
     const barH = (p.risk_score / 100) * (h - 24);
     const x = i * step + step * 0.22;
@@ -975,7 +954,6 @@ function drawChart(logs) {
     ctx.fillRect(x, h - barH - 6, barW, barH);
   });
 
-  // Draw Latency Line (Cyan)
   ctx.strokeStyle = "#38bdf8";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -1015,7 +993,6 @@ async function refreshState() {
   document.getElementById("polTwoWay").checked = state.policies.two_way;
   document.getElementById("polHoneypot").checked = state.policies.honeypot;
 
-  // Custom Rules Table
   const rBody = document.getElementById("rulesTableBody");
   if (state.custom_rules.length === 0) {
     rBody.innerHTML = '<tr><td colspan="3" style="color:var(--muted);text-align:center;">No custom rules added yet.</td></tr>';
@@ -1029,7 +1006,6 @@ async function refreshState() {
     `).join("");
   }
 
-  // Tracked IPs Table
   const ipBody = document.getElementById("ipTableBody");
   if (state.tracked_ips.length === 0) {
     ipBody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;">No suspicious IPs tracked yet.</td></tr>';
@@ -1044,7 +1020,6 @@ async function refreshState() {
     `).join("");
   }
 
-  // Audit Logs Table
   const logBody = document.getElementById("logTableBody");
   logBody.innerHTML = state.logs.map(l => `
     <tr>
