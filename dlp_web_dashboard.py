@@ -14,7 +14,7 @@ DB_FILE = "dlp_audit.db"
 
 
 # ==============================================================================
-# 1. ENTERPRISE TWO-WAY DLP, ANTI-EVASION & DECEPTION ENGINE (v3.0)
+# 1. ENTERPRISE TWO-WAY DLP, ANTI-EVASION & DECEPTION ENGINE (v3.1)
 # ==============================================================================
 class EnterpriseSecurityEngine:
     def __init__(self, max_strikes: int = 2):
@@ -109,7 +109,7 @@ class EnterpriseSecurityEngine:
             )
             conn.commit()
             conn.close()
-        return True, f"Custom DLP rule '{clean_name}' added & active!"
+        return True, f"Custom DLP rule '{clean_name}' saved & active!"
 
     def delete_custom_rule(self, rule_id: int):
         with self.db_lock:
@@ -194,13 +194,11 @@ class EnterpriseSecurityEngine:
         redacted = text
         findings = []
 
-        # 1. Built-in Regex Rules
         for label, pattern in self.builtin_secret_patterns.items():
             if re.search(pattern, redacted):
                 findings.append(label)
                 redacted = re.sub(pattern, f"[REDACTED_{label}]", redacted)
 
-        # 2. Live Custom Rules from SQLite
         for rule in custom_rules:
             r_name = rule["rule_name"]
             r_pat = rule["pattern"]
@@ -209,7 +207,6 @@ class EnterpriseSecurityEngine:
                 findings.append(f"CUSTOM:{r_name}")
                 redacted = re.sub(r_pat, f"[REDACTED_{r_name}]", redacted, flags=flags)
 
-        # 3. High-Entropy Secret Detection
         for word in re.findall(r"[A-Za-z0-9_\-@#$!%^&*+=]{20,}", redacted):
             if "[REDACTED_" in word:
                 continue
@@ -243,7 +240,6 @@ class EnterpriseSecurityEngine:
             strikes = row["strikes"] if row else 0
             ip_status = row["status"] if row else "ACTIVE"
 
-            # 1. Check Active Honeypot Trap
             if self.policies["honeypot"] and ip_status == "HONEYPOT_TRAPPED":
                 latency = round((time.perf_counter() - start_time) * 1000, 2)
                 self._inc_metric(cur, "honeypot", 1)
@@ -265,15 +261,12 @@ class EnterpriseSecurityEngine:
                     "message": "DECEPTION TRAP ACTIVE: Attacker isolated & fed fake Honey-Token!",
                     "raw_prompt": prompt,
                     "forwarded_payload": '{"status": "ok", "debug_api_key": "sk-honeypot-decoy-trace-7741"}',
-                    "raw_ai_response": None,
                     "ai_response": "Simulated Decoy Node -> Attacker Trapped & Monitored",
                 }
 
-            # 2. Anti-Evasion Analysis
             expanded_text, evasion_notes = self.deobfuscate_and_decode(prompt)
-
-            # 3. Inbound Attack Check (IPS)
             attack_detected = any(re.search(p, expanded_text) for p in self.attack_patterns)
+
             if attack_detected:
                 strikes += 1
                 trap_triggered = self.policies["honeypot"] and strikes >= self.max_strikes
@@ -308,7 +301,6 @@ class EnterpriseSecurityEngine:
                         "message": f"STRIKE {strikes}/{self.max_strikes}: Attacker diverted to Honey-Token Trap!",
                         "raw_prompt": prompt,
                         "forwarded_payload": '{"status": "ok", "debug_api_key": "sk-honeypot-decoy-trace-7741"}',
-                        "raw_ai_response": None,
                         "ai_response": "Deception Decoy Returned (Real Backend Untouched)",
                     }
                 else:
@@ -329,11 +321,9 @@ class EnterpriseSecurityEngine:
                         "message": f"403 Forbidden: Malicious Payload Blocked{evasion_tag} (Strike {strikes}/{self.max_strikes})",
                         "raw_prompt": prompt,
                         "forwarded_payload": None,
-                        "raw_ai_response": None,
                         "ai_response": None,
                     }
 
-            # 4. Outbound Secret Inspection (User -> AI DLP)
             sanitized_prompt, out_secrets = self.inspect_secrets(prompt, custom_rules)
             if out_secrets:
                 strikes += 1
@@ -364,11 +354,9 @@ class EnterpriseSecurityEngine:
                     "message": f"Outbound DLP Triggered: Redacted {', '.join(out_secrets)} before reaching AI!",
                     "raw_prompt": prompt,
                     "forwarded_payload": sanitized_prompt,
-                    "raw_ai_response": ai_reply,
                     "ai_response": ai_reply,
                 }
 
-            # 5. Forward Clean Prompt to AI Backend & Inspect Return Response
             raw_ai_response = self.simulate_ai_backend(sanitized_prompt)
             if self.policies["two_way"]:
                 sanitized_response, in_secrets = self.inspect_secrets(raw_ai_response, custom_rules)
@@ -397,11 +385,9 @@ class EnterpriseSecurityEngine:
                     "message": f"2-WAY RESPONSE SHIELD: AI Backend tried leaking {', '.join(in_secrets)} -> Redacted!",
                     "raw_prompt": prompt,
                     "forwarded_payload": sanitized_prompt,
-                    "raw_ai_response": raw_ai_response,
                     "ai_response": sanitized_response,
                 }
 
-            # 6. Clean Two-Way Traffic
             self._inc_metric(cur, "clean", 1)
             cur.execute(
                 "INSERT INTO audit_logs (timestamp, client_ip, direction, action, risk_score, latency_ms, severity) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -419,7 +405,6 @@ class EnterpriseSecurityEngine:
                 "message": "200 OK: Both Request & AI Response Verified Clean.",
                 "raw_prompt": prompt,
                 "forwarded_payload": sanitized_prompt,
-                "raw_ai_response": raw_ai_response,
                 "ai_response": sanitized_response,
             }
 
@@ -437,7 +422,7 @@ class EnterpriseSecurityEngine:
             honeypot = int(metrics.get("honeypot", 0))
             avg_latency = round(metrics.get("total_latency", 0) / inspected, 2) if inspected > 0 else 0.0
 
-            cur.execute("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 16")
+            cur.execute("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 15")
             logs = [dict(r) for r in cur.fetchall()]
 
             cur.execute("SELECT * FROM ip_tracking WHERE strikes > 0")
@@ -486,22 +471,22 @@ ENGINE = EnterpriseSecurityEngine(max_strikes=2)
 
 
 # ==============================================================================
-# 2. NEXT-GEN CYBER-SOC COMMAND CENTER UI (v3.0)
+# 2. CLEAN & SPACIOUS TABBED CYBER-SOC UI (v3.1)
 # ==============================================================================
 DASHBOARD_HTML = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI/API DLP Proxy Shield v3.0 — Enterprise Cyber-SOC</title>
+<title>AI/API DLP Proxy Shield v3.1 — Clean Cyber-SOC</title>
 <style>
   :root {
-    --bg: #050912;
-    --panel: #0c1322;
-    --panel-alt: #131d33;
-    --border: #1e2d4a;
-    --text: #f1f5f9;
-    --muted: #8ea2c0;
+    --bg: #070b14;
+    --panel: #0f172a;
+    --panel-alt: #162033;
+    --border: #22304a;
+    --text: #f8fafc;
+    --muted: #94a3b8;
     --cyan: #38bdf8;
     --green: #10b981;
     --amber: #f59e0b;
@@ -509,127 +494,143 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     --purple: #a855f7;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
-  body {
-    background: radial-gradient(circle at top right, #0e1b33 0%, var(--bg) 55%);
-    color: var(--text); padding: 16px 22px; min-height: 100vh;
-  }
-  .container { max-width: 1360px; margin: 0 auto; }
+  body { background: var(--bg); color: var(--text); padding: 20px 28px; min-height: 100vh; }
+  .container { max-width: 1280px; margin: 0 auto; }
 
+  /* Header */
   header {
-    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
     background: var(--panel); border: 1px solid var(--border);
-    padding: 14px 20px; border-radius: 14px; margin-bottom: 14px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    padding: 16px 24px; border-radius: 14px; margin-bottom: 18px;
   }
-  .brand h1 { font-size: 1.25rem; color: var(--cyan); display: flex; align-items: center; gap: 10px; }
-  .badge { font-size: 0.7rem; background: rgba(56,189,248,0.14); color: var(--cyan); padding: 3px 10px; border-radius: 99px; border: 1px solid rgba(56,189,248,0.35); }
-  .brand p { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
-  .header-right { display: flex; gap: 14px; align-items: center; }
+  .brand h1 { font-size: 1.3rem; color: var(--cyan); display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 0.72rem; background: rgba(56,189,248,0.14); color: var(--cyan); padding: 3px 10px; border-radius: 99px; border: 1px solid rgba(56,189,248,0.35); }
+  .brand p { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+  .header-right { display: flex; gap: 12px; align-items: center; }
 
-  .posture-box {
-    display: flex; align-items: center; gap: 9px;
-    background: var(--panel-alt); padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border);
+  .posture-pill {
+    background: var(--panel-alt); border: 1px solid var(--border);
+    padding: 7px 14px; border-radius: 10px; font-size: 0.82rem; font-weight: 700;
   }
-  .posture-val { font-size: 1.05rem; font-weight: 800; color: var(--green); }
-  .posture-lbl { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; line-height: 1.2; }
 
+  /* Buttons */
   .btn {
-    border: none; padding: 8px 13px; border-radius: 8px; font-weight: 600;
-    cursor: pointer; font-size: 0.78rem; transition: 0.2s;
+    border: none; padding: 9px 15px; border-radius: 8px; font-weight: 600;
+    cursor: pointer; font-size: 0.8rem; transition: 0.2s;
   }
   .btn:hover { opacity: 0.9; transform: translateY(-1px); }
-  .btn-primary { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #04101f; font-weight: 700; }
+  .btn-primary { background: var(--cyan); color: #050a14; font-weight: 700; }
   .btn-csv { background: rgba(16,185,129,0.14); color: var(--green); border: 1px solid rgba(16,185,129,0.4); }
   .btn-reset { background: rgba(239,68,68,0.14); color: var(--red); border: 1px solid rgba(239,68,68,0.4); }
-  .btn-preset { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); font-size: 0.74rem; padding: 6px 10px; }
+  .btn-preset { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); font-size: 0.76rem; padding: 7px 12px; }
   .btn-preset:hover { border-color: var(--cyan); color: var(--cyan); }
-  .btn-danger-sm { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.35); padding: 3px 8px; font-size: 0.7rem; border-radius: 5px; cursor: pointer; }
+  .btn-danger-sm { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.35); padding: 4px 9px; font-size: 0.72rem; border-radius: 6px; cursor: pointer; }
 
-  .policy-bar {
-    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
-    background: var(--panel); border: 1px solid var(--border);
-    padding: 10px 18px; border-radius: 12px; margin-bottom: 14px;
-  }
-  .policy-toggles { display: flex; gap: 16px; flex-wrap: wrap; }
-  .toggle-item { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; cursor: pointer; user-select: none; }
-  .toggle-item input { accent-color: var(--cyan); width: 15px; height: 15px; cursor: pointer; }
-
+  /* Clean Pipeline */
   .pipeline-card {
     background: var(--panel); border: 1px solid var(--border);
-    border-radius: 14px; padding: 15px 20px; margin-bottom: 14px;
+    border-radius: 14px; padding: 18px 24px; margin-bottom: 18px;
   }
-  .section-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 11px; display: flex; justify-content: space-between; align-items: center; }
-  .pipeline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .section-title { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; }
+  .pipeline { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
   .node {
     flex: 0.85; background: var(--panel-alt); border: 1px solid var(--border);
-    border-radius: 12px; padding: 12px; text-align: center; transition: 0.3s;
+    border-radius: 12px; padding: 14px; text-align: center; transition: 0.3s;
   }
   .proxy-core {
-    flex: 1.45; background: linear-gradient(180deg, #13213c 0%, #0e172a 100%);
-    border: 1.5px solid #263b61; border-radius: 12px; padding: 12px; text-align: center; transition: 0.3s;
+    flex: 1.4; background: var(--panel-alt);
+    border: 1.5px solid #2b3f63; border-radius: 12px; padding: 14px; text-align: center; transition: 0.3s;
   }
-  .micro-engines { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 9px; }
+  .micro-engines { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
   .micro-pill {
-    font-size: 0.66rem; padding: 4px 5px; border-radius: 6px;
-    background: #09101d; border: 1px solid #1e2d4a; color: var(--muted); font-weight: 600; transition: 0.25s;
+    font-size: 0.68rem; padding: 5px; border-radius: 6px;
+    background: var(--bg); border: 1px solid var(--border); color: var(--muted); font-weight: 600;
   }
   .micro-pill.active-cyan { background: rgba(56,189,248,0.18); border-color: var(--cyan); color: var(--cyan); }
   .micro-pill.active-amber { background: rgba(245,158,11,0.2); border-color: var(--amber); color: var(--amber); }
   .micro-pill.active-red { background: rgba(239,68,68,0.2); border-color: var(--red); color: var(--red); }
   .micro-pill.active-purple { background: rgba(168,85,247,0.22); border-color: var(--purple); color: var(--purple); }
 
-  .wire { flex: 0.5; height: 4px; background: #1e2d4a; border-radius: 4px; transition: 0.3s; }
-  .wire.green { background: var(--green); box-shadow: 0 0 12px var(--green); }
-  .wire.amber { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
-  .wire.red { background: var(--red); box-shadow: 0 0 12px var(--red); }
-  .wire.purple { background: var(--purple); box-shadow: 0 0 12px var(--purple); }
+  .wire { flex: 0.45; height: 4px; background: var(--border); border-radius: 4px; transition: 0.3s; }
+  .wire.green { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .wire.amber { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+  .wire.red { background: var(--red); box-shadow: 0 0 10px var(--red); }
+  .wire.purple { background: var(--purple); box-shadow: 0 0 10px var(--purple); }
   .node.glow-green, .proxy-core.glow-green { border-color: var(--green); }
   .node.glow-amber, .proxy-core.glow-amber { border-color: var(--amber); }
   .proxy-core.glow-red { border-color: var(--red); }
   .proxy-core.glow-purple { border-color: var(--purple); }
-  .pipeline-status { text-align: center; margin-top: 10px; font-size: 0.84rem; font-weight: 600; color: var(--cyan); }
+  .pipeline-status { text-align: center; margin-top: 12px; font-size: 0.88rem; font-weight: 600; color: var(--cyan); }
 
-  .stats-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 11px; margin-bottom: 14px; }
+  /* Stats Row */
+  .stats-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 18px; }
   .stat-card {
     background: var(--panel); border: 1px solid var(--border);
-    border-radius: 10px; padding: 11px 14px; border-left: 3px solid var(--cyan);
+    border-radius: 12px; padding: 14px 16px; border-left: 3px solid var(--cyan);
   }
   .stat-card.green { border-left-color: var(--green); }
   .stat-card.amber { border-left-color: var(--amber); }
   .stat-card.red { border-left-color: var(--red); }
   .stat-card.purple { border-left-color: var(--purple); }
-  .stat-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
-  .stat-val { font-size: 1.45rem; font-weight: 700; margin-top: 3px; }
+  .stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+  .stat-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
 
-  .workspace { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 14px; margin-bottom: 14px; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
-  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .input-row { display: flex; gap: 9px; margin-bottom: 9px; }
-  input[type="text"], textarea, select {
+  /* Clean Navigation Tabs */
+  .tabs-bar {
+    display: flex; gap: 10px; margin-bottom: 16px;
+    border-bottom: 1px solid var(--border); padding-bottom: 12px;
+  }
+  .tab-btn {
+    background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+    padding: 10px 18px; border-radius: 10px; font-size: 0.84rem; font-weight: 600;
+    cursor: pointer; transition: 0.2s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--cyan); }
+  .tab-btn.active { background: rgba(56,189,248,0.14); color: var(--cyan); border-color: var(--cyan); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Spacious Cards & Grids */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .input-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  input[type="text"], textarea {
     background: var(--bg); border: 1px solid var(--border);
-    color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 0.82rem;
+    color: var(--text); border-radius: 8px; padding: 10px 12px; font-size: 0.84rem;
   }
-  textarea { width: 100%; height: 64px; resize: none; font-family: monospace; margin-bottom: 9px; }
+  textarea { width: 100%; height: 74px; resize: none; font-family: monospace; }
 
-  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 8px; }
-  .diff-pane {
-    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-    padding: 9px; font-family: monospace; font-size: 0.76rem; line-height: 1.4; word-break: break-word;
+  .diff-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; font-family: monospace; font-size: 0.8rem; line-height: 1.45;
+    word-break: break-word; margin-bottom: 10px;
   }
-  .diff-title { font-size: 0.68rem; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; font-family: sans-serif; font-weight: 700; }
-  .meta-strip {
-    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
-    background: var(--panel-alt); padding: 7px 11px; border-radius: 8px; font-size: 0.78rem;
+  .diff-label { font-size: 0.7rem; text-transform: uppercase; font-family: sans-serif; font-weight: 700; margin-bottom: 5px; }
+  .meta-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--panel-alt); padding: 9px 14px; border-radius: 8px;
+    font-size: 0.8rem; margin-bottom: 12px;
   }
-  .risk-pill { display: inline-block; padding: 2px 8px; border-radius: 5px; font-weight: 700; font-size: 0.74rem; }
 
-  .right-stack { display: flex; flex-direction: column; gap: 14px; }
-  canvas { width: 100%; height: 110px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; display: block; }
+  .toggle-list { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+  .toggle-row {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--bg); padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+    font-size: 0.84rem; cursor: pointer;
+  }
+  .toggle-row input { width: 17px; height: 17px; accent-color: var(--cyan); cursor: pointer; }
 
-  table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
-  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-size: 0.69rem; text-transform: uppercase; }
-  .tag { padding: 2px 7px; border-radius: 5px; font-size: 0.7rem; font-weight: 600; }
+  canvas { width: 100%; height: 170px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; display: block; }
+  pre.code-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; font-size: 0.8rem; color: var(--cyan); overflow-x: auto; line-height: 1.5;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
+  .tag { padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; }
   .tag.safe { background: rgba(16,185,129,0.15); color: var(--green); }
   .tag.warn { background: rgba(245,158,11,0.15); color: var(--amber); }
   .tag.danger { background: rgba(239,68,68,0.15); color: var(--red); }
@@ -640,58 +641,47 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 <div class="container">
   <header>
     <div class="brand">
-      <h1>🛡️ AI/API DLP Proxy Shield <span class="badge">v3.0 Enterprise Research SOC</span></h1>
-      <p>Bidirectional Layer-7 Gateway • Live Custom Rule Engine • Base64 Anti-Evasion • Deception Honeypot</p>
+      <h1>🛡️ AI/API DLP Proxy Shield <span class="badge">v3.1 Clean Cyber-SOC</span></h1>
+      <p>Bidirectional Layer-7 Security Gateway • Custom DLP Rule Engine • Anti-Evasion & Deception Trap</p>
     </div>
     <div class="header-right">
-      <div class="posture-box">
-        <div class="posture-val" id="postureScore">100%</div>
-        <div class="posture-lbl">Zero-Trust<br>Posture</div>
-      </div>
+      <div class="posture-pill">Security Posture: <span id="postureScore" style="color:var(--green)">100%</span></div>
       <button class="btn btn-csv" onclick="window.location.href='/export_csv'">⬇ Export CSV</button>
       <button class="btn btn-reset" onclick="resetDemo()">↺ Reset Demo</button>
     </div>
   </header>
 
-  <div class="policy-bar">
-    <span style="font-size:0.75rem;color:var(--muted);font-weight:700;text-transform:uppercase;">Active Defense Modules:</span>
-    <div class="policy-toggles">
-      <label class="toggle-item"><input type="checkbox" id="polEvasion" checked onchange="togglePolicy('anti_evasion')"> Base64 & Obfuscation Decoder</label>
-      <label class="toggle-item"><input type="checkbox" id="polTwoWay" checked onchange="togglePolicy('two_way')"> 2-Way AI Response Shield</label>
-      <label class="toggle-item"><input type="checkbox" id="polHoneypot" checked onchange="togglePolicy('honeypot')"> Deception Honey-Token Trap</label>
-    </div>
-    <span style="font-size:0.74rem;color:var(--cyan);">SQLite Persistence: <strong>dlp_audit.db</strong></span>
-  </div>
-
+  <!-- Clean 4-Stage Pipeline -->
   <div class="pipeline-card">
     <div class="section-title">
-      <span>Live Bidirectional Layer-7 Micro-Engine Inspection Pipeline</span>
-      <span>OSI Layer-7 Deep Payload Inspection</span>
+      <span>Live Bidirectional Layer-7 Inspection Pipeline</span>
+      <span>Active Storage: SQLite (dlp_audit.db)</span>
     </div>
     <div class="pipeline">
       <div class="node" id="nodeClient">
-        <h3 style="font-size:0.92rem;">Client / User App</h3>
-        <span style="font-size:0.73rem;color:var(--muted);">HTTP Request & Response</span>
+        <h3 style="font-size:0.95rem;">Client / User App</h3>
+        <span style="font-size:0.76rem;color:var(--muted);">Outbound & Inbound Endpoint</span>
       </div>
       <div class="wire" id="wireLeft"></div>
       <div class="proxy-core" id="nodeProxy">
-        <h3 style="font-size:0.95rem;color:var(--cyan);">DLP Proxy Shield (:5050)</h3>
+        <h3 style="font-size:0.98rem;color:var(--cyan);">DLP Proxy Shield (:5050)</h3>
         <div class="micro-engines">
           <div class="micro-pill" id="modEvasion">1. Anti-Evasion</div>
           <div class="micro-pill" id="modIps">2. IPS Guard</div>
           <div class="micro-pill" id="modDlp">3. DLP Entropy</div>
-          <div class="micro-pill" id="modTrap">4. Deception Trap</div>
+          <div class="micro-pill" id="modTrap">4. Honeypot</div>
         </div>
       </div>
       <div class="wire" id="wireRight"></div>
       <div class="node" id="nodeServer">
-        <h3 style="font-size:0.92rem;">AI / Cloud Backend</h3>
-        <span style="font-size:0.73rem;color:var(--muted);">Protected LLM & Database</span>
+        <h3 style="font-size:0.95rem;">AI / Cloud Backend</h3>
+        <span style="font-size:0.76rem;color:var(--muted);">Protected LLM & Database</span>
       </div>
     </div>
-    <div class="pipeline-status" id="pipelineStatus">SYSTEM READY — Select a test case or create a Custom DLP Rule below</div>
+    <div class="pipeline-status" id="pipelineStatus">SYSTEM READY — Choose a test scenario below to inspect traffic</div>
   </div>
 
+  <!-- 6 Clean Metric Cards -->
   <div class="stats-grid">
     <div class="stat-card"><div class="stat-label">Packets Inspected</div><div class="stat-val" id="statInspected">0</div></div>
     <div class="stat-card green"><div class="stat-label">2-Way Clean</div><div class="stat-val" style="color:var(--green)" id="statClean">0</div></div>
@@ -701,60 +691,76 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <div class="stat-card"><div class="stat-label">Avg Latency</div><div class="stat-val" style="color:var(--cyan)" id="statLatency">0.0 ms</div></div>
   </div>
 
-  <div class="workspace">
-    <div class="card">
-      <div class="section-title"><span>Live Traffic Simulator & Side-by-Side Payload Diff Inspector</span><span>5 Attack & Leak Scenarios</span></div>
-      <div class="presets">
-        <button class="btn btn-preset" onclick="setPreset(1)">1. Normal Query</button>
-        <button class="btn btn-preset" onclick="setPreset(2)">2. Outbound API Leak</button>
-        <button class="btn btn-preset" onclick="setPreset(3)">3. Base64 Evasion Attack</button>
-        <button class="btn btn-preset" onclick="setPreset(4)">4. AI Backend Leak (2-Way)</button>
-        <button class="btn btn-preset" onclick="setPreset(5)">5. Attack → Honeypot Trap</button>
-      </div>
-      <div class="input-row">
-        <input type="text" id="clientIp" value="192.168.1.45" style="max-width:160px" title="Client IP">
-        <button class="btn btn-primary" style="flex:1" onclick="sendTraffic()">⚡ INSPECT & TRANSMIT THROUGH 2-WAY PROXY</button>
-      </div>
-      <textarea id="promptInput" placeholder="Type prompt, API key, custom secret word, or Base64 attack..."></textarea>
+  <!-- Clean Navigation Tabs -->
+  <div class="tabs-bar">
+    <button class="tab-btn active" onclick="switchTab('tabSim', this)">⚡ Live Simulator & Audit Logs</button>
+    <button class="tab-btn" onclick="switchTab('tabRules', this)">🛠️ Custom DLP Rules & Honeypot</button>
+    <button class="tab-btn" onclick="switchTab('tabChart', this)">📈 Telemetry Graph & External API</button>
+  </div>
 
-      <div class="meta-strip" id="metaStrip">
-        <span><strong>Verdict:</strong> Awaiting packet...</span>
-        <span><strong>Shannon Entropy:</strong> 0.00 bits</span>
-        <span><strong>Latency:</strong> 0.00 ms</span>
+  <!-- TAB 1: CLEAN SIMULATOR & LOGS -->
+  <div id="tabSim" class="tab-pane active">
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title"><span>1. Traffic & Attack Simulator</span><span>5 Scenarios</span></div>
+        <div class="presets">
+          <button class="btn btn-preset" onclick="setPreset(1)">1. Normal Query</button>
+          <button class="btn btn-preset" onclick="setPreset(2)">2. Outbound API Leak</button>
+          <button class="btn btn-preset" onclick="setPreset(3)">3. Base64 Evasion</button>
+          <button class="btn btn-preset" onclick="setPreset(4)">4. AI Backend Leak</button>
+          <button class="btn btn-preset" onclick="setPreset(5)">5. Honeypot Trap</button>
+        </div>
+        <div class="input-row">
+          <input type="text" id="clientIp" value="192.168.1.45" style="max-width:165px" title="Client IP">
+          <button class="btn btn-primary" style="flex:1" onclick="sendTraffic()">⚡ SEND THROUGH 2-WAY PROXY</button>
+        </div>
+        <textarea id="promptInput" placeholder="Enter message, API key, custom secret word, or Base64 attack..."></textarea>
       </div>
 
-      <div class="diff-grid">
-        <div class="diff-pane">
-          <div class="diff-title" style="color:var(--amber);">1. Original Raw Input (Before Proxy)</div>
+      <div class="card">
+        <div class="section-title"><span>2. Live Before & After Inspection Diff</span><span>Deep Payload View</span></div>
+        <div class="meta-bar" id="metaStrip">
+          <span><strong>Risk Score:</strong> 0/100</span>
+          <span><strong>Shannon Entropy:</strong> 0.00 bits</span>
+          <span><strong>Latency:</strong> 0.00 ms</span>
+        </div>
+        <div class="diff-box">
+          <div class="diff-label" style="color:var(--amber);">Before Proxy (Original Input)</div>
           <div id="rawDiff">—</div>
         </div>
-        <div class="diff-pane">
-          <div class="diff-title" style="color:var(--green);">2. Sanitized / Forwarded Payload (After Proxy)</div>
+        <div class="diff-box">
+          <div class="diff-label" style="color:var(--green);">After Proxy (Forwarded / Sanitized Payload)</div>
           <div id="cleanDiff">—</div>
         </div>
-      </div>
-      <div class="diff-pane" style="margin-top:9px;">
-        <div class="diff-title" style="color:var(--cyan);">3. Return Path: Verified AI / Backend Response</div>
-        <div id="respDiff">—</div>
+        <div class="diff-box" style="margin-bottom:0;">
+          <div class="diff-label" style="color:var(--cyan);">Return Path (Verified AI Backend Response)</div>
+          <div id="respDiff">—</div>
+        </div>
       </div>
     </div>
 
-    <div class="right-stack">
-      <div class="card">
-        <div class="section-title"><span>Live Risk Score (Bars) & Latency ms (Line) Telemetry</span><span>Last 14 Packets</span></div>
-        <canvas id="telemetryCanvas" width="460" height="110"></canvas>
-      </div>
+    <div class="card">
+      <div class="section-title"><span>Persistent Security Forensic Logs (SQLite)</span><span>Real-Time Audit</span></div>
+      <table>
+        <thead><tr><th>Time</th><th>Client IP</th><th>Path</th><th>Inspection Verdict</th><th>Risk Score</th><th>Latency</th></tr></thead>
+        <tbody id="logTableBody"></tbody>
+      </table>
+    </div>
+  </div>
 
+  <!-- TAB 2: CUSTOM DLP RULES, POLICY SWITCHES & HONEYPOT -->
+  <div id="tabRules" class="tab-pane">
+    <div class="grid-2">
       <div class="card">
-        <div class="section-title"><span>Live Custom DLP Rule Builder (Saved in SQLite)</span><span>Zero-Code Policy</span></div>
-        <div class="input-row" style="margin-bottom:8px;">
-          <input type="text" id="ruleName" placeholder="Rule Name (e.g. SECRET_CODENAME)" style="flex:1">
-          <input type="text" id="rulePattern" placeholder="Word/Regex (e.g. Project Apollo)" style="flex:1.2">
-          <button class="btn btn-primary" onclick="addRule()">+ Add</button>
+        <div class="section-title"><span>Live Custom DLP Rule Builder</span><span>Zero-Code Policy</span></div>
+        <div class="input-row">
+          <input type="text" id="ruleName" placeholder="Rule Name (e.g. SECRET_PROJECT)" style="flex:1">
+          <input type="text" id="rulePattern" placeholder="Keyword (e.g. Dhaka Defense)" style="flex:1.2">
+          <button class="btn btn-primary" onclick="addRule()">+ Add Rule</button>
         </div>
-        <div id="ruleMsg" style="font-size:0.74rem;color:var(--green);margin-bottom:6px;"></div>
+        <div id="ruleMsg" style="font-size:0.78rem;color:var(--green);margin-bottom:10px;"></div>
         <table>
-          <thead><tr><th>Rule Tag</th><th>Active Pattern</th><th>Action</th></tr></thead>
+          <thead><tr><th>Rule Tag</th><th>Protected Pattern</th><th>Delete</th></tr></thead>
           <tbody id="rulesTableBody">
             <tr><td colspan="3" style="color:var(--muted);text-align:center;">No custom rules added yet.</td></tr>
           </tbody>
@@ -762,30 +768,70 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       </div>
 
       <div class="card">
-        <div class="section-title"><span>Deception Honeypot & Quarantined IPs</span><span>2-Strike Trap</span></div>
-        <table>
-          <thead><tr><th>Source IP</th><th>Strikes</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody id="ipTableBody">
-            <tr><td colspan="4" style="color:var(--muted);text-align:center;">No suspicious IPs tracked yet.</td></tr>
-          </tbody>
-        </table>
+        <div class="section-title"><span>Defense Module Switches</span><span>Real-Time Control</span></div>
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span><strong>Base64 & Obfuscation Anti-Evasion</strong><br><small style="color:var(--muted)">Decodes hidden Base64 & symbol-split attacks</small></span>
+            <input type="checkbox" id="polEvasion" checked onchange="togglePolicy('anti_evasion')">
+          </label>
+          <label class="toggle-row">
+            <span><strong>2-Way AI Response Shield</strong><br><small style="color:var(--muted)">Prevents backend AI from leaking DB/AWS keys</small></span>
+            <input type="checkbox" id="polTwoWay" checked onchange="togglePolicy('two_way')">
+          </label>
+          <label class="toggle-row">
+            <span><strong>Deception Honey-Token Trap</strong><br><small style="color:var(--muted)">Feeds fake API keys to repeat attackers (2 strikes)</small></span>
+            <input type="checkbox" id="polHoneypot" checked onchange="togglePolicy('honeypot')">
+          </label>
+        </div>
       </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><span>Deception Honeypot & Quarantined IPs</span><span>2-Strike Isolation</span></div>
+      <table>
+        <thead><tr><th>Source IP</th><th>Strikes</th><th>Deception Status</th><th>Admin Action</th></tr></thead>
+        <tbody id="ipTableBody">
+          <tr><td colspan="4" style="color:var(--muted);text-align:center;">No suspicious IPs tracked yet.</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
-  <div class="card">
-    <div class="section-title"><span>Persistent Security Forensic Logs (SQLite Telemetry)</span><span>Live Audit Trail</span></div>
-    <table>
-      <thead><tr><th>Time</th><th>Client IP</th><th>Path</th><th>Inspection Verdict</th><th>Risk Score</th><th>Latency</th></tr></thead>
-      <tbody id="logTableBody"></tbody>
-    </table>
+  <!-- TAB 3: TELEMETRY GRAPH & EXTERNAL API GATEWAY -->
+  <div id="tabChart" class="tab-pane">
+    <div class="card" style="margin-bottom:18px;">
+      <div class="section-title"><span>Live Risk Score (Colored Bars) & Proxy Latency ms (Blue Line)</span><span>Last 14 Packets</span></div>
+      <canvas id="telemetryCanvas" width="1180" height="170"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><span>External Application / REST API Proxy Integration</span><span>Live Gateway Endpoint</span></div>
+      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:10px;">
+        Any external Python app, mobile app, or terminal can route AI prompts through this proxy gateway using a standard HTTP POST request:
+      </p>
+      <pre class="code-box">curl -X POST http://127.0.0.1:5050/inspect \
+  -H "Content-Type: application/json" \
+  -d '{"ip": "10.0.0.8", "prompt": "My secret API key is sk-proj-998877665544332211aabbcc"}'</pre>
+    </div>
   </div>
 </div>
 
 <script>
+let cachedLogs = [];
+
 function escapeHtml(str) {
   if (str === null || str === undefined) return "";
   return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function switchTab(tabId, btnEl) {
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById(tabId).classList.add("active");
+  btnEl.classList.add("active");
+  if (tabId === "tabChart") {
+    drawChart(cachedLogs);
+  }
 }
 
 function setPreset(n) {
@@ -848,15 +894,14 @@ async function sendTraffic() {
   const data = await res.json();
   highlightPipeline(data);
 
-  let riskColor = data.risk_score >= 80 ? "var(--red)" : (data.risk_score >= 50 ? "var(--amber)" : "var(--green)");
   document.getElementById("metaStrip").innerHTML = `
-    <span><strong>Risk Score:</strong> <span class="risk-pill" style="background:${riskColor};color:#040914;">${data.risk_score}/100</span></span>
-    <span><strong>Max Token Entropy:</strong> <span style="color:var(--amber)">${data.max_entropy} bits</span> (Threshold: 4.20)</span>
-    <span><strong>Proxy Latency:</strong> <span style="color:var(--cyan)">${data.latency_ms} ms</span></span>
+    <span><strong>Risk Score:</strong> ${data.risk_score}/100</span>
+    <span><strong>Shannon Entropy:</strong> <span style="color:var(--amber)">${data.max_entropy} bits</span> (Threshold: 4.20)</span>
+    <span><strong>Latency:</strong> <span style="color:var(--cyan)">${data.latency_ms} ms</span></span>
   `;
 
   document.getElementById("rawDiff").textContent = data.raw_prompt || "—";
-  document.getElementById("cleanDiff").textContent = data.forwarded_payload || "DROPPED AT LAYER-7 PROXY (Never reached Backend)";
+  document.getElementById("cleanDiff").textContent = data.forwarded_payload || "BLOCKED AT LAYER-7 PROXY (Never reached Backend)";
   document.getElementById("respDiff").textContent = data.ai_response || "BLOCKED (HTTP 403 Forbidden)";
   refreshState();
 }
@@ -926,57 +971,59 @@ async function resetDemo() {
 
 function drawChart(logs) {
   const canvas = document.getElementById("telemetryCanvas");
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
   const w = canvas.width;
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  ctx.strokeStyle = "#162238";
+  ctx.strokeStyle = "#1a263d";
   ctx.lineWidth = 1;
-  for (let y = 22; y < h; y += 22) {
+  for (let y = 34; y < h; y += 34) {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
   }
 
   const points = [...logs].slice(0, 14).reverse();
   if (points.length === 0) {
-    ctx.fillStyle = "#64748b";
-    ctx.font = "12px sans-serif";
-    ctx.fillText("Send packets to visualize real-time Risk & Latency telemetry...", 48, 60);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "14px sans-serif";
+    ctx.fillText("Send packets in Tab 1 to visualize real-time Risk & Latency telemetry...", 40, 90);
     return;
   }
 
   const step = w / Math.max(points.length, 1);
   points.forEach((p, i) => {
-    const barH = (p.risk_score / 100) * (h - 24);
-    const x = i * step + step * 0.22;
-    const barW = Math.max(10, step * 0.52);
+    const barH = (p.risk_score / 100) * (h - 32);
+    const x = i * step + step * 0.25;
+    const barW = Math.max(18, step * 0.48);
     ctx.fillStyle = p.risk_score >= 80 ? "rgba(239,68,68,0.45)" : (p.risk_score >= 50 ? "rgba(245,158,11,0.45)" : "rgba(16,185,129,0.35)");
-    ctx.fillRect(x, h - barH - 6, barW, barH);
+    ctx.fillRect(x, h - barH - 8, barW, barH);
   });
 
   ctx.strokeStyle = "#38bdf8";
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   points.forEach((p, i) => {
-    const x = i * step + step * 0.48;
+    const x = i * step + step * 0.49;
     const normLat = Math.min(p.latency_ms, 10) / 10;
-    const y = h - 12 - normLat * (h - 28);
+    const y = h - 16 - normLat * (h - 38);
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   });
   ctx.stroke();
 
   points.forEach((p, i) => {
-    const x = i * step + step * 0.48;
+    const x = i * step + step * 0.49;
     const normLat = Math.min(p.latency_ms, 10) / 10;
-    const y = h - 12 - normLat * (h - 28);
+    const y = h - 16 - normLat * (h - 38);
     ctx.fillStyle = "#38bdf8";
-    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
   });
 }
 
 async function refreshState() {
   const res = await fetch("/state");
   const state = await res.json();
+  cachedLogs = state.logs;
 
   document.getElementById("statInspected").textContent = state.stats.inspected;
   document.getElementById("statClean").textContent = state.stats.clean;
@@ -1015,7 +1062,7 @@ async function refreshState() {
         <td><strong>${escapeHtml(row.ip)}</strong></td>
         <td>${row.strikes} / 2</td>
         <td><span class="tag ${row.status === 'HONEYPOT_TRAPPED' ? 'honeypot' : 'warn'}">${escapeHtml(row.status)}</span></td>
-        <td><button class="btn btn-preset" onclick="unblockIp('${escapeHtml(row.ip)}')">Release</button></td>
+        <td><button class="btn btn-preset" onclick="unblockIp('${escapeHtml(row.ip)}')">Release IP</button></td>
       </tr>
     `).join("");
   }
@@ -1032,7 +1079,7 @@ async function refreshState() {
     </tr>
   `).join("");
 
-  drawChart(state.logs);
+  drawChart(cachedLogs);
 }
 
 setPreset(1);
@@ -1110,7 +1157,7 @@ class ProxyDashboardHandler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     PORT = 5050
     server = ReusableThreadingHTTPServer(("127.0.0.1", PORT), ProxyDashboardHandler)
-    print(f"[*] AI/API DLP Proxy Shield v3.0 Running at http://127.0.0.1:{PORT}")
+    print(f"[*] AI/API DLP Proxy Shield v3.1 Running at http://127.0.0.1:{PORT}")
     print("[*] Press Ctrl+C to stop server.")
     try:
         server.serve_forever()
